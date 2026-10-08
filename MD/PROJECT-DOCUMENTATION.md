@@ -1,12 +1,12 @@
 # Church Management System
 ## Unified Master Technical Architecture & Developer Reference Manual
 
-**System Version:** `2.3.0` (Servant Attendance Module, Smart QR Router, Developer God-Mode, Actionable Contacts, Dual-Login, Global Zustand Store)  
+**System Version:** `2.3.0` (Servant Attendance Module, Smart QR Router, Developer God-Mode, Actionable Contacts, Dual-Login, Global Zustand Store, Multi-Tenant Config, Hierarchical Areas)  
 **Target Platform:** Mobile-First Responsive Web Application / Progressive Web App (PWA-Ready)  
 **Primary Language & Direction:** Arabic (`ar`) / Right-to-Left (`dir="rtl"`)  
 **Parish / Church:** Church of the Great Martyr St. Mina the Wonderworker & Pope Kyrillos VI - Aswan, Egypt  
 **File Location:** `MD/PROJECT-DOCUMENTATION.md`  
-**Last Updated:** September 2026  
+**Last Updated:** October 2026  
 
 ---
 
@@ -27,6 +27,8 @@
       - [Workflow B: Manual Servant Attendance Logging](#workflow-b-manual-servant-attendance-logging)
       - [Workflow C: Dual-Login Credential Resolution](#workflow-c-dual-login-credential-resolution)
       - [Workflow D: Compensating Point Rollbacks \& Overdraft Guards](#workflow-d-compensating-point-rollbacks--overdraft-guards)
+      - [Workflow E: Multi-Meeting \& Spiritual Attendance Tracking](#workflow-e-multi-meeting--spiritual-attendance-tracking)
+      - [Workflow F: Structured Address \& Area Hierarchy Management](#workflow-f-structured-address--area-hierarchy-management)
   - [4. Architecture \& State Management](#4-architecture--state-management)
     - [End-to-End Data Flow](#end-to-end-data-flow)
     - [Zustand Reactive Store Architecture](#zustand-reactive-store-architecture)
@@ -45,6 +47,7 @@
       - [4. Developer Stealth Mode \& God-Mode Bypass](#4-developer-stealth-mode--god-mode-bypass)
       - [5. Static Asset Import Requirement](#5-static-asset-import-requirement)
       - [6. PostgREST Query Chunking](#6-postgrest-query-chunking)
+      - [7. Multi-Tenant Configuration Abstraction](#7-multi-tenant-configuration-abstraction)
   - [7. Troubleshooting Guide](#7-troubleshooting-guide)
     - [1. Logos Not Displaying on ID Cards](#1-logos-not-displaying-on-id-cards)
     - [2. ID Card Download Failing or Blank](#2-id-card-download-failing-or-blank)
@@ -64,9 +67,9 @@
 ## 1. Project Idea & Concept
 
 ### Executive Summary
-**Project_Overview**  is an enterprise-grade, mobile-first church management platform . Built as a reactive single-page application (SPA), the system digitizes, coordinates, and unifies the operational lifecycle of summer deacon schools, spiritual competitions, weekly services, and parishioner databases across all educational cohorts from Kindergarten through University Graduates.
+**Aribsalin (أريبصالين)** is an enterprise-grade, mobile-first church management platform engineered specifically for the administrative and pastoral needs of Coptic Orthodox parishes. Built as a high-performance reactive single-page application (SPA), the system digitizes, coordinates, and unifies the operational lifecycle of Sunday schools, seasonal deacon festivals, weekly liturgical services, spiritual competitions, and comprehensive parishioner databases across all educational cohorts from Kindergarten through University Graduates.
 
-The platform provides a unified operational dashboard for church clergy, general service leaders (أمناء الخدمة), stage supervisors (أمناء المراحل والفصول), servants (خدام وخادمات), and students (مخدومين), streamlining attendance tracking, behavioral points economics, badge printing, stage-level analytics, and ministry treasury ledgers.
+The platform provides a synchronized operational dashboard for church clergy, general service leaders (أمناء الخدمة), stage supervisors (أمناء المراحل والفصول), servants (خدام وخادمات), and students (مخدومين). Key functional capabilities include sub-300ms QR badge scanning, fraud-proof multi-meeting attendance logging, behavioral points economics, client-side digital identity badge rendering, stage-level demographics analytics, and ministry treasury ledgers. Furthermore, through an isolated configuration layer (`src/config/tenant.ts`), the codebase provides full multi-tenant white-labeling capabilities, allowing straightforward adaptation for sister parishes.
 
 ---
 
@@ -84,6 +87,7 @@ The platform provides a unified operational dashboard for church clergy, general
 │ 6. Fragmented Communications  │ Native 1-tap call (tel:) & WhatsApp (wa.me) │
 │ 7. Servant Accountability Gap │ Dual-meeting tracking (Class vs. Prep Mtgs) │
 │ 8. Complex Login Credentials  │ Dual-Login: Smart ID or 11-Digit Egyptian No│
+│ 9. Geographic Address Decay   │ Hierarchical areas with structured details  │
 └───────────────────────────────┴─────────────────────────────────────────────┘
 ```
 
@@ -94,17 +98,19 @@ The platform provides a unified operational dashboard for church clergy, general
 3. **Loss and Wear of Physical Badges:**  
    Physical paper badges degrade or get lost. Aribsalin renders pixel-perfect, Coptic-themed Smart ID Badges (`IDCard.tsx`) entirely in the browser using SVG and canvas rendering, exportable as high-resolution PNGs or batch-downloadable PDF card decks.
 4. **Disorganized Reward Economy:**  
-   Prevents subjective token inflation with an immutable, append-only double-entry points ledger (`points_transactions`). Points are earned via verified attendance (+10 pts) or manual supervisor grants, and redeemed at the church market with strict overdraft protection.
+   Prevents subjective token inflation with an immutable, append-only double-entry points ledger (`points_transactions`). Points are earned via verified class attendance (+10 pts) or manual supervisor grants, and redeemed at the church market with strict overdraft protection.
 5. **Decentralized Multi-Stage Management:**  
    Partitions student rosters, statistics, and financial tracking into six educational stages (`kg`, `primary_12`, `primary_34`, `primary_56`, `preparatory`, `secondary`, `university_graduate`), ensuring class supervisors focus exclusively on their flock while general supervisors maintain 360° oversight.
 6. **Financial Opacity in Ministry Operations:**  
    An integrated Treasury Ledger (`financial_transactions`) tracks all festival revenues, donations, and expenses linked to specific educational stages and accountable servants, visualized using interactive Recharts graphs.
 7. **Servant Login Friction:**  
-   Servants frequently forget auto-generated alphanumeric IDs. The Dual-Login Engine dynamically accepts either their Smart ID (e.g., `T101`) or their standard 11-digit Egyptian mobile phone number (`010...`, `011...`, `012...`, `015...`), resolving credentials transparently.
+   Servants frequently forget auto-generated alphanumeric IDs. The Dual-Login Engine dynamically accepts either their Smart ID (e.g., `T101`, `SP101`) or their standard 11-digit Egyptian mobile phone number (`010...`, `011...`, `012...`, `015...`), resolving credentials transparently.
 8. **Communication Gaps Between Servants & Guardians:**  
    Profile views embed actionable contact anchors linking directly to device dialers (`tel:${phone}`) and authentic WhatsApp API chats (`https://wa.me/201...`) without requiring manual copying or phonebook synchronization.
 9. **Servant Attendance & Spiritual Meeting Tracking (v2.3.0):**  
-   Sunday school servants have dual obligations: attending their assigned class session (`class` / حصة) and attending the weekly servant preparation meeting (`service_meeting` / اجتماع خدمة). The new `servant_attendance_logs` module tracks both types independently without contaminating student attendance metrics.
+   Sunday school servants have dual obligations: attending their assigned class session (`class` / حصة) and attending the weekly servant preparation meeting (`service_meeting` / اجتماع خدمة), as well as sacramental services (`liturgy`, `communion`, `confession`). The `servant_attendance_logs` module tracks these types independently without contaminating student attendance metrics.
+10. **Geographical & Address Categorization Decay:**  
+    Legacy free-form address inputs led to corrupted, unsearchable neighborhood data. The structured `SmartAddressInput` component breaks addresses into standardized segments (`الحي: ... | عمارة: ... | شقة: ... | ملاحظات: ...`) validated against the `areas` database table.
 
 ---
 
@@ -114,7 +120,7 @@ The platform provides a unified operational dashboard for church clergy, general
 
 | Dependency | Version | Architectural Purpose & Selection Rationale |
 |---|---|---|
-| **React** | `18.3.1` | Declarative UI layer, virtual DOM reconciliation, and Concurrent Mode transitions (`useTransition`, `Suspense`). |
+| **React** | `18.3.1` | Declarative UI layer, virtual DOM reconciliation, and Concurrent Mode transitions (`useTransition`, `Suspense`, `startTransition`). |
 | **React Router v7** | `^7.18.3` | Single-page client routing, URL parameter extraction, deep linking for profiles (`/profile/:id`, `/servant-profile/:id`), and RBAC route protection (`RoleGuard`, `AuthGuard`). |
 | **Zustand** | `^5.0.15` | **High-frequency global reactive micro-store.**<br>*Architectural Rationale:* React Context triggers component re-render cascades across the entire component subtree whenever any store property changes. During continuous 30-60 FPS camera QR scanning, Context-driven re-renders cause severe frame drops, UI lag, and camera freezes. Zustand provides external subscriptions outside React's render loop, enabling instantaneous cache reads and updates without re-rendering the active camera view. |
 | **Vite** | `6.3.5` | Next-generation bundler delivering Sub-50ms Hot Module Replacement (HMR), Rollup tree-shaking, and custom asset alias resolution (`@/` to `src/`). |
@@ -133,14 +139,15 @@ The platform provides a unified operational dashboard for church clergy, general
 ### Build Pipeline & Configuration
 
 - **`vite.config.ts`:**
-  - Plugin pipeline: `react()`, `tailwindcss()`, and custom `figmaAssetResolver()` for asset routing.
+  - Plugin pipeline: `figmaAssetResolver()`, `react()`, and `@tailwindcss/vite`.
   - Path alias: `@` strictly resolves to the absolute path of `src/`.
   - Static asset inclusion: Explicit support for raw SVGs and CSV exports via `assetsInclude: ['**/*.svg', '**/*.csv']`.
 - **`vercel.json`:**
-  - Configures `@vercel/static-build` targeting the `dist` directory with automatic route rewrites for client-side routing.
-- **`package.json`:**
+  - Configures `@vercel/static-build` targeting the `dist` directory with automatic route rewrites for client-side SPA routing.
+- **`package.json` & `pnpm-workspace.yaml`:**
   - Production build command: `vite build`.
   - Development server: `vite` (starts local HTTP/HTTPS server with instant HMR).
+  - Explicit build restrictions preventing native oxide binary conflicts on Windows platforms.
 
 ---
 
@@ -165,6 +172,7 @@ The system enforces 5 distinct roles governed by [`RoleGuard.tsx`](file:///D:/Ar
 | **Treasury & Finance (`/finance`)** | Denied | Denied | Denied | Full Access | Full Access |
 | **Session Wipe & Ops (`/sessions`)** | Denied | Denied | Denied | Full Access | Full Access |
 | **Registration Requests (`/requests`)** | Denied | Denied | Denied | Full Access | Full Access |
+| **Areas Management (`/areas-management`)** | Denied | Denied | Denied | Full Access | Full Access |
 | **Servant Roster Visibility** | N/A | Visible | Visible | Visible | **Stealth Mode (Hidden)** |
 | **RoleGuard Universal Bypass** | No | No | No | No | **God Mode (Bypasses All)** |
 
@@ -181,13 +189,19 @@ flowchart TD
     ModeCheck -- Market / Add Points --> StudentLookup[Lookup in Participants Cache]
     ModeCheck -- Attendance --> CacheCheck[Search Zustand Participants Cache]
     
-    CacheCheck -- Match Found (Student) --> CheckStudentDup{Attended Today?}
+    CacheCheck -- Match Found (Student) --> ValidateEvents{Valid Student Event Selected?}
+    ValidateEvents -- No (Only Service Meeting) --> ToastStudentWarn[Toast: اجتماع خدمة مخصص للخدام فقط]
+    ValidateEvents -- Yes --> CheckStudentDup{Attended Event Today?}
     CheckStudentDup -- Yes --> ToastAlready[Toast: مسجل حضور اليوم مسبقاً]
-    CheckStudentDup -- No --> CommitStudent[Insert attendance_logs + 10 Pts]
-    CommitStudent --> UpdateStore[Update Zustand Store & UI Counter]
+    CheckStudentDup -- No --> CommitStudent[Insert attendance_logs]
+    CommitStudent --> CheckClass{Is 'class' event?}
+    CheckClass -- Yes --> AwardPoints[Award +10 Pts & Log points_transactions]
+    CheckClass -- No --> SkipPoints[Skip Points Award]
+    AwardPoints --> UpdateStore[Update Zustand Store & UI Counter]
+    SkipPoints --> UpdateStore
     
     CacheCheck -- Not in Cache --> QueryServants[(Query DB: servants Table)]
-    QueryServants -- Match Found (Servant) --> CheckServantDup{Attended Meeting Today?}
+    QueryServants -- Match Found (Servant) --> CheckServantDup{Attended Event Today?}
     CheckServantDup -- Yes --> ToastServantDup[Toast: مسجل حضور لهذا الاجتماع مسبقاً]
     CheckServantDup -- No --> CommitServant[Insert servant_attendance_logs]
     CommitServant --> ToastServantOK[Toast: تم تسجيل حضور الخادم بنجاح]
@@ -196,10 +210,10 @@ flowchart TD
 ```
 
 1. Camera captures QR code string.
-2. In `attendance` mode, the user selects the meeting type: **حصة** (`class`) or **اجتماع خدمة** (`service_meeting`).
+2. In `attendance` mode, privileged users (`admin`, `supervisor`, `developer`) can toggle one or multiple meeting types: **حصة** (`class`), **قداس** (`liturgy`), **تناول** (`communion`), **اعتراف** (`confession`), or **اجتماع خدمة** (`service_meeting`). Regular servants default to `class`.
 3. System searches the local in-memory participant cache (`useFestivalStore.participants`).
-4. **Student Branch:** If matched, verifies `attended` status for today. If not attended, commits record to `attendance_logs`, awards 10 points, inserts a `points_transactions` record, increments the global attendance count, and displays a success toast.
-5. **Servant Branch (Smart Fallback):** If not found in participant cache, queries `servants` table by `teacher_id` or `id`. If found, verifies whether a record already exists in `servant_attendance_logs` for `(servant_id, attendance_date, meeting_type)`. If absent, inserts record linked to `scanned_by: currentServant.id`. No points are awarded.
+4. **Student Branch:** If matched, verifies `attended` status for today for each selected event type. For unrecorded events, commits record to `attendance_logs`. If `class` is among the recorded events, awards 10 points, inserts a `points_transactions` record, increments the participant's in-memory points balance, updates the attendance days set, and displays a success toast.
+5. **Servant Branch (Smart Fallback):** If not found in participant cache, queries `servants` table by `teacher_id` (case-insensitive) or UUID `id`. If found, verifies whether a record already exists in `servant_attendance_logs` for `(servant_id, attendance_date, meeting_type)`. If absent, inserts record linked to `scanned_by: currentServant.id`. No points are awarded.
 6. **Rejection:** If neither student nor servant matches, displays an error: *"هذا الكود غير مسجل في النظام"*.
 
 ---
@@ -208,30 +222,60 @@ flowchart TD
 Located in [`TeachersPage.tsx`](file:///D:/Aribsalin/Aribsalin/src/pages/TeachersPage.tsx):
 1. Administrator or supervisor locates the servant card and clicks the `CalendarCheck` icon.
 2. A modal opens with the servant's name pre-populated.
-3. User selects the attendance date (defaulted to `CURRENT_DATE`, constrained by `max={today}`) and the meeting type (`class` or `service_meeting`).
+3. User selects the attendance date (defaulted to `CURRENT_DATE`, constrained by `max={today}`) and toggles the desired meeting types (`class`, `service_meeting`, `liturgy`, `communion`, `confession`).
 4. The system queries `servant_attendance_logs` to ensure no duplicate entry exists for that servant, date, and meeting type.
-5. If unique, inserts the log record with `scanned_by: currentServant.id` and presents a success notification.
+5. If unique, inserts the log record with `scanned_by: currentServant.id` and presents a detailed summary toast notification.
 
 ---
 
 #### Workflow C: Dual-Login Credential Resolution
 Located in [`LoginPage.tsx`](file:///D:/Aribsalin/Aribsalin/src/pages/LoginPage.tsx):
 1. User enters their identifier (Smart ID or Egyptian Mobile Number) and password.
-2. The system executes regex pattern matching: `/^01[0125][0-9]{8}$/`.
+2. The system executes regex pattern matching: `/^01[0-9]{9}$/`.
 3. **If Mobile Number:** Dispatches a query to `servants` table searching for `mobile_personal`. Upon match, retrieves the associated `teacher_id`.
-4. **Credential Synthesis:** Combines the resolved `teacher_id` into a standardized synthetic email: `${teacherId.toLowerCase()}@aribsalin.com`.
+4. **Credential Synthesis:** Combines the resolved `teacher_id` into a standardized synthetic email: `${teacherId.toLowerCase()}@${tenantConfig.emailDomain}`.
 5. Authenticates against Supabase Auth: `supabase.auth.signInWithPassword({ email, password })`.
-6. [`AuthInitializer.tsx`](file:///D:/Aribsalin/Aribsalin/src/components/auth/AuthInitializer.tsx) catches the active session, loads the servant's database record, and hydrates the global Zustand store.
+6. Checks if the servant record has `status === 'pending'`. If pending, signs the user out immediately and displays an approval notification.
+7. [`AuthInitializer.tsx`](file:///D:/Aribsalin/Aribsalin/src/components/auth/AuthInitializer.tsx) catches the active session, loads the servant's database record, and hydrates the global Zustand store.
 
 ---
 
 #### Workflow D: Compensating Point Rollbacks & Overdraft Guards
-Located in [`MarketModal.tsx`](file:///D:/Aribsalin/Aribsalin/src/components/modals/MarketModal.tsx) & [`ManualPointsModal.tsx`](file:///D:/Aribsalin/Aribsalin/src/components/modals/ManualPointsModal.tsx):
-1. Market checkouts strictly guard against negative balances:
+Located in [`MarketModal.tsx`](file:///D:/Aribsalin/Aribsalin/src/components/modals/MarketModal.tsx), [`ManualPointsModal.tsx`](file:///D:/Aribsalin/Aribsalin/src/components/modals/ManualPointsModal.tsx), [`StudentProfile.tsx`](file:///D:/Aribsalin/Aribsalin/src/pages/StudentProfile.tsx), and [`SessionsManagementPage.tsx`](file:///D:/Aribsalin/Aribsalin/src/pages/SessionsManagementPage.tsx):
+1. **Market Overdraft Protection:** Market checkouts strictly guard against negative balances:
    $$\text{NewBalance} = \max(0, \text{CurrentBalance} - \text{DebitAmount})$$
    If $\text{CurrentBalance} < \text{DebitAmount}$, the transaction is aborted with an error toast.
-2. The transaction is written to `points_transactions` with negative points and `transaction_type = 'subtraction'`.
-3. If an error occurs during the balance update, the operation throws an exception, preventing partial writes.
+2. **Attendance Deletion Point Rollback:** When a user deletes a student attendance log record:
+   - The system inspects the `meeting_type`.
+   - If `meeting_type === 'class'`, the system calculates $\text{NewBalance} = \max(0, \text{CurrentBalance} - 10)$ and updates `participants.points_balance`.
+   - Concurrently, a compensating record is committed to `points_transactions` with `transaction_type = 'deduction'`, `points_amount = 10`, and a description noting the specific revoked date.
+   - Non-class attendance deletions (`liturgy`, `communion`, `confession`) delete the attendance log without touching points.
+
+---
+
+#### Workflow E: Multi-Meeting & Spiritual Attendance Tracking
+Located in [`StudentProfile.tsx`](file:///D:/Aribsalin/Aribsalin/src/pages/StudentProfile.tsx) & [`ServantProfile.tsx`](file:///D:/Aribsalin/Aribsalin/src/pages/ServantProfile.tsx):
+1. Both student and servant profiles feature a comprehensive "المتابعة الروحية" (Spiritual Tracking) dashboard.
+2. Independent counters and interactive drill-down modals display historical dates for:
+   - **الحصص (`class`):** Academic / Sunday school session attendance.
+   - **اجتماعات الخدمة (`service_meeting`):** Servants-only spiritual preparation meetings.
+   - **القداسات (`liturgy`):** Divine Liturgy attendance.
+   - **التناول (`communion`):** Holy Communion participation.
+   - **الاعتراف (`confession`):** Father of Confession spiritual visits.
+3. Each event card opens a detailed chronological inspection list where authorized leaders can review or delete specific entries.
+
+---
+
+#### Workflow F: Structured Address & Area Hierarchy Management
+Located in [`SmartAddressInput.tsx`](file:///D:/Aribsalin/Aribsalin/src/components/shared/SmartAddressInput.tsx) & [`AreasManagementPage.tsx`](file:///D:/Aribsalin/Aribsalin/src/pages/AreasManagementPage.tsx):
+1. The church's geographic territory is defined in the `areas` table.
+2. Each area supports:
+   - `has_neighborhoods`: Toggles whether child neighborhoods exist.
+   - `neighborhoods`: A JSONB array of neighborhood names (e.g., `["الحي الأول", "الحي الثاني"]`).
+   - `ask_building_details`: Toggles whether building and apartment numbers should be collected.
+3. The `SmartAddressInput` component dynamically renders dependent dropdowns and text inputs based on the selected area configuration, serializing the resulting data into an interoperable delimited string:
+   $$\text{FormattedDetails} = \text{"الحي: } N \text{ | عمارة: } B \text{ | شقة: } A \text{ | ملاحظات: } M\text{"}$$
+4. Legacy unstructured strings fallback cleanly into the `notes` field without data loss.
 
 ---
 
@@ -266,7 +310,7 @@ Located in [`MarketModal.tsx`](file:///D:/Aribsalin/Aribsalin/src/components/mod
 │  - participants             - attendance_logs               │
 │  - servants                 - servant_attendance_logs       │
 │  - points_transactions      - financial_transactions        │
-│  - Stored Procedures (delete_servant_completely)            │
+│  - areas                    - Stored Procedures             │
 └─────────────────────────────────────────────────────────────┘
 ```
 
@@ -276,22 +320,28 @@ Located in [`MarketModal.tsx`](file:///D:/Aribsalin/Aribsalin/src/components/mod
 Defined in [`useFestivalStore.ts`](file:///D:/Aribsalin/Aribsalin/src/store/useFestivalStore.ts):
 
 - **Data Stitching Algorithm (`fetchData`):**  
-  To avoid N+1 query waterfalls and foreign key join timeouts, the store executes a two-phase data aggregation:
+  To avoid N+1 query waterfalls and foreign key join timeouts, the store executes a three-phase data aggregation:
   1. *Phase 1:* Queries all active records from `participants` ordered by `created_at DESC`.
-  2. *Phase 2:* Queries up to 50,000 records from `attendance_logs` (`participant_id, scanned_at, attendance_date`).
-  3. *Phase 3 (In-Memory Stitching):* Iterates through participants, filters their specific logs, extracts unique dates, computes whether `attendanceDays.includes(today)`, and creates an indexed, searchable memory graph.
+  2. *Phase 2:* Queries up to 50,000 records from `attendance_logs` (`participant_id, scanned_at, attendance_date, meeting_type`).
+  3. *Phase 3 (In-Memory Stitching):* Iterates through participants, filters their specific logs (matching `meeting_type === 'class'` or legacy nulls), extracts unique dates, computes whether `attendanceDays.includes(today)`, and creates an indexed, searchable memory graph.
 
 ```typescript
-// Sample State Shape
-interface FestivalState {
+export interface FestivalState {
   isAuthenticated: boolean;
-  currentServant: Servant | null;
+  currentServant: any | null;
   viewerRole: 'servant' | 'student';
-  participants: ParticipantItem[];
+  participants: any[];
   todayAttendance: number;
   isInitialized: boolean;
-  fetchData: () => Promise<void>;
+
+  setAuth: (isAuthenticated: boolean) => void;
+  setCurrentServant: (servant: any) => void;
+  setViewerRole: (role: 'servant' | 'student') => void;
+  setParticipants: (participants: any[] | ((prev: any[]) => any[])) => void;
+  setTodayAttendance: (val: number | ((prev: number) => number)) => void;
+  setInitialized: (initialized: boolean) => void;
   logout: () => Promise<void>;
+  fetchData: () => Promise<void>;
   initializeAuth: () => Promise<void>;
 }
 ```
@@ -302,13 +352,11 @@ interface FestivalState {
 
 ```sql
 -- 1. PARTICIPANTS (STUDENTS) TABLE
-CREATE TABLE public.participants (
+CREATE TABLE IF NOT EXISTS public.participants (
   id uuid NOT NULL DEFAULT gen_random_uuid(),
-  participant_id text UNIQUE,
-  full_name text NOT NULL,
-  gender text CHECK (gender IN ('male', 'female')),
-  educational_stage text NOT NULL,
-  academic_year text,
+  full_name text,
+  gender text,
+  educational_stage text,
   birth_date date,
   class_or_job text,
   father_of_confession text,
@@ -318,17 +366,19 @@ CREATE TABLE public.participants (
   address_area text,
   address_details text,
   points_balance integer DEFAULT 0,
-  photo_url text,
   created_at timestamp with time zone DEFAULT now(),
+  photo_url text,
+  academic_year text,
+  participant_id text UNIQUE,
   CONSTRAINT participants_pkey PRIMARY KEY (id)
 );
 
 -- 2. SERVANTS TABLE
-CREATE TABLE public.servants (
+CREATE TABLE IF NOT EXISTS public.servants (
   id uuid NOT NULL DEFAULT gen_random_uuid(),
-  teacher_id text NOT NULL UNIQUE,
-  full_name text NOT NULL,
-  gender text CHECK (gender IN ('male', 'female')),
+  created_at timestamp with time zone DEFAULT now(),
+  full_name text,
+  gender text,
   educational_stage text,
   academic_year text,
   class_or_job text,
@@ -338,33 +388,45 @@ CREATE TABLE public.servants (
   address_area text,
   address_details text,
   photo_url text,
-  role text CHECK (role IN ('normal', 'supervisor', 'admin', 'developer')),
+  role text,
   class_stage text,
-  status text DEFAULT 'approved' CHECK (status IN ('pending', 'approved')),
-  created_at timestamp with time zone DEFAULT now(),
+  teacher_id text NOT NULL UNIQUE,
+  status text DEFAULT 'approved'::text,
   CONSTRAINT servants_pkey PRIMARY KEY (id),
   CONSTRAINT servants_auth_fkey FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE CASCADE
 );
 
--- 3. STUDENT ATTENDANCE LOGS TABLE
-CREATE TABLE public.attendance_logs (
+-- 3. RESIDENTIAL AREAS LOOKUP TABLE
+CREATE TABLE IF NOT EXISTS public.areas (
+  id uuid NOT NULL DEFAULT gen_random_uuid(),
+  name character varying NOT NULL UNIQUE,
+  created_at timestamp with time zone DEFAULT timezone('utc'::text, now()),
+  has_neighborhoods boolean DEFAULT false,
+  neighborhoods jsonb DEFAULT '[]'::jsonb,
+  ask_building_details boolean DEFAULT false,
+  CONSTRAINT areas_pkey PRIMARY KEY (id)
+);
+
+-- 4. STUDENT ATTENDANCE LOGS TABLE
+CREATE TABLE IF NOT EXISTS public.attendance_logs (
   id uuid NOT NULL DEFAULT gen_random_uuid(),
   participant_id uuid NOT NULL,
+  scanned_at timestamp with time zone DEFAULT now(),
   servant_id uuid,
   attendance_date date DEFAULT CURRENT_DATE,
-  scanned_at timestamp with time zone DEFAULT now(),
+  meeting_type text DEFAULT 'class'::text CHECK (meeting_type = ANY (ARRAY['class'::text, 'liturgy'::text, 'communion'::text, 'confession'::text])),
   CONSTRAINT attendance_logs_pkey PRIMARY KEY (id),
   CONSTRAINT attendance_logs_participant_id_fkey FOREIGN KEY (participant_id) REFERENCES public.participants(id) ON DELETE CASCADE,
   CONSTRAINT attendance_logs_servant_id_fkey FOREIGN KEY (servant_id) REFERENCES public.servants(id) ON DELETE SET NULL,
-  CONSTRAINT unique_daily_attendance UNIQUE (participant_id, attendance_date)
+  CONSTRAINT unique_daily_attendance UNIQUE (participant_id, attendance_date, meeting_type)
 );
 
--- 4. SERVANT ATTENDANCE LOGS TABLE (v2.3.0)
-CREATE TABLE public.servant_attendance_logs (
+-- 5. SERVANT ATTENDANCE LOGS TABLE (v2.3.0)
+CREATE TABLE IF NOT EXISTS public.servant_attendance_logs (
   id uuid NOT NULL DEFAULT gen_random_uuid(),
   servant_id uuid NOT NULL,
   scanned_by uuid,
-  meeting_type text NOT NULL CHECK (meeting_type IN ('class', 'service_meeting')),
+  meeting_type text NOT NULL CHECK (meeting_type = ANY (ARRAY['class'::text, 'service_meeting'::text, 'liturgy'::text, 'communion'::text, 'confession'::text])),
   attendance_date date DEFAULT CURRENT_DATE,
   scanned_at timestamp with time zone DEFAULT now(),
   CONSTRAINT servant_attendance_logs_pkey PRIMARY KEY (id),
@@ -373,13 +435,13 @@ CREATE TABLE public.servant_attendance_logs (
   CONSTRAINT unique_servant_daily_attendance UNIQUE (servant_id, attendance_date, meeting_type)
 );
 
--- 5. POINTS TRANSACTIONS (DOUBLE-ENTRY LEDGER)
-CREATE TABLE public.points_transactions (
+-- 6. POINTS TRANSACTIONS (DOUBLE-ENTRY LEDGER)
+CREATE TABLE IF NOT EXISTS public.points_transactions (
   id uuid NOT NULL DEFAULT gen_random_uuid(),
-  participant_id uuid NOT NULL,
+  participant_id uuid,
   servant_id uuid,
-  transaction_type text CHECK (transaction_type IN ('addition', 'subtraction', 'manual')),
-  points_amount integer NOT NULL,
+  transaction_type text,
+  points_amount integer,
   description text,
   created_at timestamp with time zone DEFAULT timezone('utc'::text, now()),
   CONSTRAINT points_transactions_pkey PRIMARY KEY (id),
@@ -387,28 +449,20 @@ CREATE TABLE public.points_transactions (
   CONSTRAINT points_transactions_servant_id_fkey FOREIGN KEY (servant_id) REFERENCES public.servants(id) ON DELETE SET NULL
 );
 
--- 6. FINANCIAL TRANSACTIONS (TREASURY LEDGER)
-CREATE TABLE public.financial_transactions (
+-- 7. FINANCIAL TRANSACTIONS (TREASURY LEDGER)
+CREATE TABLE IF NOT EXISTS public.financial_transactions (
   id uuid NOT NULL DEFAULT gen_random_uuid(),
-  type text CHECK (type IN ('income', 'expense')),
-  title text NOT NULL,
-  amount integer NOT NULL,
+  type text,
+  title text,
+  amount integer,
   transaction_date date DEFAULT CURRENT_DATE,
   education_stage text,
   person_name text,
   description text,
-  servant_id uuid,
   created_at timestamp with time zone DEFAULT now(),
+  servant_id uuid,
   CONSTRAINT financial_transactions_pkey PRIMARY KEY (id),
   CONSTRAINT financial_transactions_servant_id_fkey FOREIGN KEY (servant_id) REFERENCES public.servants(id) ON DELETE SET NULL
-);
-
--- 7. RESIDENTIAL AREAS LOOKUP TABLE
-CREATE TABLE public.areas (
-  id uuid NOT NULL DEFAULT gen_random_uuid(),
-  name character varying NOT NULL UNIQUE,
-  created_at timestamp with time zone DEFAULT timezone('utc'::text, now()),
-  CONSTRAINT areas_pkey PRIMARY KEY (id)
 );
 ```
 
@@ -428,7 +482,7 @@ BEGIN
   -- 1. Remove servant attendance logs
   DELETE FROM public.servant_attendance_logs WHERE servant_id = target_user_id OR scanned_by = target_user_id;
   
-  -- 2. Nullify references in attendance and points ledgers
+  -- 2. Nullify references in attendance, points, and financial ledgers
   UPDATE public.attendance_logs SET servant_id = NULL WHERE servant_id = target_user_id;
   UPDATE public.points_transactions SET servant_id = NULL WHERE servant_id = target_user_id;
   UPDATE public.financial_transactions SET servant_id = NULL WHERE servant_id = target_user_id;
@@ -476,25 +530,36 @@ src/
 │   │   ├── ImageWithFallback.tsx       # Safe avatar renderer with fallback icons
 │   │   ├── ParticipantsList.tsx        # Virtualized participant roster table
 │   │   ├── QRScanner.tsx               # Hardware camera reader & Smart Router
+│   │   ├── SmartAddressInput.tsx       # Hierarchical area & neighborhood selector
 │   │   ├── TestQRCode.tsx              # Testing utility rendering test QR matrix
 │   │   └── WelcomeScreen.tsx           # Initial splash and onboarding presentation
 │   └── ui/                             # 40+ atomic Radix UI & Tailwind component primitives
-│       ├── accordion.tsx, alert.tsx, avatar.tsx, badge.tsx, button.tsx,
-│       ├── calendar.tsx, card.tsx, dialog.tsx, drawer.tsx, dropdown-menu.tsx,
-│       ├── input.tsx, select.tsx, sonner.tsx, table.tsx, tabs.tsx, etc.
+│       ├── accordion.tsx, alert-dialog.tsx, alert.tsx, aspect-ratio.tsx, avatar.tsx,
+│       ├── badge.tsx, breadcrumb.tsx, button.tsx, calendar.tsx, card.tsx,
+│       ├── carousel.tsx, chart.tsx, checkbox.tsx, collapsible.tsx, command.tsx,
+│       ├── context-menu.tsx, dialog.tsx, drawer.tsx, dropdown-menu.tsx, form.tsx,
+│       ├── hover-card.tsx, input-otp.tsx, input.tsx, label.tsx, menubar.tsx,
+│       ├── navigation-menu.tsx, pagination.tsx, popover.tsx, progress.tsx, radio-group.tsx,
+│       ├── resizable.tsx, scroll-area.tsx, select.tsx, separator.tsx, sheet.tsx,
+│       ├── sidebar.tsx, skeleton.tsx, slider.tsx, sonner.tsx, switch.tsx, table.tsx,
+│       ├── tabs.tsx, textarea.tsx, toggle-group.tsx, toggle.tsx, tooltip.tsx,
+│       ├── use-mobile.ts, utils.ts
+├── config/
+│   └── tenant.ts                        # Multi-tenant configuration, white-labeling & stage dictionaries
 ├── lib/
 │   ├── supabase.ts                     # Initialized Supabase singleton client
 │   └── uploadHelper.ts                 # UUID-based storage uploader for profile photos
 ├── pages/
+│   ├── AreasManagementPage.tsx         # Residential areas and neighborhood administration
 │   ├── Dashboard.tsx                   # Central operational hub with quick actions & metrics
 │   ├── FinancePage.tsx                 # Treasury ledger, income/expense records, and charts
 │   ├── LoginPage.tsx                   # Dual-login entry (Smart ID or Egyptian Mobile)
 │   ├── ParticipantsPage.tsx            # Participant management, attendance & points actions
-│   ├── RegistrationPage.tsx            # Admin interface for direct student/servant creation
+│   ├── RegistrationPage.tsx            # Admin interface for direct student creation/edit
 │   ├── RegistrationRequestsPage.tsx    # Servant onboarding request approval workflow
 │   ├── RoleSelectionPage.tsx           # Entry gateway selecting Student vs. Servant portals
 │   ├── ServantProfile.tsx              # Servant profile, ID card download, and attendance logs
-│   ├── SessionsManagementPage.tsx      # Macro session wipes and batch maintenance operations
+│   ├── SessionsManagementPage.tsx      # Macro session wipes and batch event maintenance operations
 │   ├── SignupPage.tsx                  # Public servant onboarding registration form
 │   ├── StatisticsPage.tsx              # Stage attendance percentages & demographic graphs
 │   ├── StudentPortalLogin.tsx          # Simplified student QR/ID access portal
@@ -520,16 +585,20 @@ src/
 
 ### Module & Directory Explanations
 
+- **`src/config/tenant.ts`:**  
+  The multi-tenant abstraction engine. Houses official church metadata (`churchName`, `serviceName`, `emailDomain`, logos), canonical educational stages, servant serving cohorts, class labels, and prefix mappings. Enables cloning the system for other churches by modifying a single file.
 - **`src/components/shared/QRScanner.tsx`:**  
-  The core scanning component. Operates the active camera stream, controls meeting type selection (`class` vs. `service_meeting`), and executes the Smart Router logic to branch decoded tokens between student and servant handlers.
+  The core scanning component. Operates the active camera stream, controls multi-event selection (`class`, `service_meeting`, `liturgy`, `communion`, `confession`), and executes the Smart Router logic to branch decoded tokens between student and servant handlers. Features an isolated canvas fallback for decoding gallery photos.
 - **`src/components/shared/IDCard.tsx`:**  
   The polymorphic digital badge renderer. Automatically detects whether the input model is a student or servant:
   - *For Students:* Displays "رقم المشارك", education stage, academic year, and encodes `participant_id` in the Level-H QR code.
   - *For Servants:* Displays "كود الخادم", ecclesiastical role (خادم, أمين فصل, أمين خدمة), class stage, and encodes `teacher_id` in the QR code.
+- **`src/components/shared/SmartAddressInput.tsx`:**  
+  Hierarchical address builder that queries `areas` from the database, renders conditional neighborhood selectors, and serializes compound building/apartment/notes strings.
 - **`src/pages/TeachersPage.tsx`:**  
   The servant directory. Groups servants by educational cohort, excludes developers via Stealth Mode, and houses the Manual Servant Attendance Modal.
 - **`src/pages/StudentProfile.tsx` & `src/pages/ServantProfile.tsx`:**  
-  Detailed profiles featuring live attendance percentage calculations, point gauges, hidden canvas wrappers for PNG/QR badge downloads, and actionable contact buttons.
+  Detailed dossiers featuring live attendance percentage calculations, point gauges, hidden canvas wrappers for PNG/QR badge downloads, spiritual tracking metrics, and actionable contact buttons.
 - **`src/utils/textUtils.ts` (`normalizeArabicText`):**  
   Essential search normalization function. Strips Arabic diacritics (التشكيل), normalizes Alef variations (`أ`, `إ`, `آ` to `ا`), Taa Marbouta (`ة` to `ه`), and Alef Maksoura (`ى` to `ي`) to ensure reliable search matching regardless of spelling variations.
 
@@ -569,16 +638,33 @@ The visual identity reflects the liturgical heritage of the Coptic Orthodox Chur
 ### Non-Negotiable Architectural Invariants
 
 #### 1. Smart ID Gap-Filling Scheme
-When auto-generating participant IDs, the system must **never** perform naive increments (e.g., `count + 1`). Instead, it scans existing IDs within the cohort, extracts numeric suffixes, sorts them, and assigns the lowest available missing integer (e.g., if `P101`, `P102`, and `P104` exist, the algorithm assigns `P103` to fill the gap).
+When auto-generating participant IDs or servant IDs, the system must **never** perform naive increments (e.g., `count + 1`). Instead, it queries existing IDs with the same prefix, extracts numeric suffixes, sorts them numerically, and assigns the lowest available missing integer:
+
+```typescript
+let nextNum = 1;
+if (existingIds && existingIds.length > 0) {
+  const numbers = existingIds
+    .map(row => parseInt(String(row.participant_id).replace(prefix, ''), 10))
+    .filter(n => !isNaN(n))
+    .sort((a, b) => a - b);
+
+  for (const num of numbers) {
+    if (num === nextNum) nextNum++;
+    else if (num > nextNum) break; // Found the gap!
+  }
+}
+const smartId = `${prefix}${String(nextNum).padStart(2, '0')}`;
+```
 
 #### 2. iOS Safari Camera Freeze Prevention
-**Strict Invariant:** Never invoke `navigator.vibrate()` within QR scanning loops. Apple Safari on iOS crashes or permanently freezes active `MediaStreamTrack` video instances when vibration APIs are called concurrently with camera frame capture.
+**Strict Invariant:** Never invoke `navigator.vibrate()` within QR scanning loops. Apple Safari on iOS crashes or permanently freezes active `MediaStreamTrack` video instances when vibration APIs are called concurrently with camera frame capture. Scan throttling must be managed strictly using React `useRef` timestamps and lock flags.
 
 #### 3. Actionable Contact Protocol
 Every phone number displayed across the application must be rendered with actionable links:
 - **Phone Dialer:** `<a href="tel:${cleanNumber}">`
 - **WhatsApp Chat:** `<a href="https://wa.me/2${cleanNumber}" target="_blank" rel="noopener noreferrer">`
 - Egyptian numbers must be prefixed with `2` (e.g., `01012345678` $\rightarrow$ `https://wa.me/201012345678`).
+- Include the official SVG WhatsApp brand icon alongside phone links.
 
 #### 4. Developer Stealth Mode & God-Mode Bypass
 - **Universal Bypass (`RoleGuard.tsx`):**
@@ -595,6 +681,7 @@ Every phone number displayed across the application must be rendered with action
   const { data } = await supabase
     .from('servants')
     .select('*')
+    .eq('status', 'approved')
     .neq('role', 'developer');
   ```
   Developers must remain completely invisible on public church servant rosters.
@@ -612,6 +699,9 @@ const logoUrl = new URL('../../assets/images/church logo.png', import.meta.url).
 
 #### 6. PostgREST Query Chunking
 When performing bulk database operations with `.in('id', array)`, arrays containing more than 200 items must be chunked into sub-batches of 200 to prevent HTTP 414 (*URI Too Long*) errors.
+
+#### 7. Multi-Tenant Configuration Abstraction
+Never hardcode church names, servant stage lists, or service logos directly inside components. Always reference them via `tenantConfig` imported from `@/config/tenant`.
 
 ---
 
